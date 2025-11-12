@@ -310,6 +310,12 @@
       availableContainer.innerHTML = '';
       top25Container.innerHTML = '';
 
+      // Sort available teams by wins (most wins first), then by losses (fewer losses first)
+      allTeams.sort((a, b) => {
+        if (b.wins !== a.wins) return (b.wins || 0) - (a.wins || 0);
+        return (a.losses || 0) - (b.losses || 0);
+      });
+
       // available list
       const fragA = document.createDocumentFragment();
       allTeams.forEach(team => {
@@ -663,6 +669,15 @@
       toggleLogos,
       renderLists
     };
+  </script>
+  <script>
+    // Vercel Analytics
+    (function() {
+      var script = document.createElement('script');
+      script.src = 'https://va.vercel-scripts.com/v1/script.js';
+      script.defer = true;
+      document.head.appendChild(script);
+    })();
   </script>
 </body>
 </html>
