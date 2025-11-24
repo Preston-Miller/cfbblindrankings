@@ -947,10 +947,12 @@
         toggleBtn.textContent = revealTeams ? "Hide Teams" : "Reveal Teams";
         renderAvailable();
         renderRankings();
+        initDragAndDrop();
         saveState();
       });
       sortSelect.addEventListener("change", () => {
         renderAvailable();
+        initDragAndDrop();
         saveState();
       });
       clearRankingsBtn.addEventListener("click", () => {
