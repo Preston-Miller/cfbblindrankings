@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY;
 const CFBD_API_KEY = process.env.CFBD_API_KEY;
+const SEASON = Number(process.env.CFB_SEASON) || 2025;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -28,16 +29,16 @@ async function fetchJSON(url) {
 async function populateTeamStats() {
   try {
     console.log("📡 Fetching CFBD records...");
-    const records = await fetchJSON(`https://api.collegefootballdata.com/records?year=2025`);
+    const records = await fetchJSON(`https://api.collegefootballdata.com/records?year=${SEASON}`);
 
     console.log("📡 Fetching SP+ ratings...");
-    const spData = await fetchJSON(`https://api.collegefootballdata.com/ratings/sp?year=2025`);
+    const spData = await fetchJSON(`https://api.collegefootballdata.com/ratings/sp?year=${SEASON}`);
 
     console.log("📡 Fetching FPI ratings...");
-    const fpiData = await fetchJSON(`https://api.collegefootballdata.com/ratings/fpi?year=2025`);
+    const fpiData = await fetchJSON(`https://api.collegefootballdata.com/ratings/fpi?year=${SEASON}`);
 
     console.log("📡 Fetching SRS ratings...");
-    const srsData = await fetchJSON(`https://api.collegefootballdata.com/ratings/srs?year=2025`);
+    const srsData = await fetchJSON(`https://api.collegefootballdata.com/ratings/srs?year=${SEASON}`);
 
     // Fetch existing teams
     const { data: teams, error: teamError } = await supabase

@@ -63,6 +63,8 @@ function buildOpponentFpiMap(teamStats) {
   return teamStats.reduce((acc, team) => {
     acc[team.teamId] = {
       fpi: team.fpi,
+      wins: team.wins,
+      losses: team.losses,
       teamName: team.teamName,
       conference: team.conference,
     };
@@ -82,6 +84,8 @@ function summarizeResume(team, games, opponentStats, topN) {
     const opponentPoints = isHome ? game.away_points : game.home_points;
     const opponentId = isHome ? game.away_team_id : game.home_team_id;
     const opponentInfo = opponentStats[opponentId] || {};
+    const opponentGames = (opponentInfo.wins ?? 0) + (opponentInfo.losses ?? 0);
+    const opponentWinPct = opponentGames > 0 ? opponentInfo.wins / opponentGames : null;
     const didWin = typeof teamPoints === "number" && typeof opponentPoints === "number"
       ? teamPoints > opponentPoints
       : null;
@@ -92,6 +96,9 @@ function summarizeResume(team, games, opponentStats, topN) {
       opponentName: opponentInfo.teamName || "Unknown",
       opponentConference: opponentInfo.conference || null,
       opponentFpi: opponentInfo.fpi,
+      opponentWins: opponentInfo.wins ?? null,
+      opponentLosses: opponentInfo.losses ?? null,
+      opponentWinPct,
       location: game.neutral_site ? "neutral" : isHome ? "home" : "away",
       teamPoints,
       opponentPoints,
@@ -101,13 +108,20 @@ function summarizeResume(team, games, opponentStats, topN) {
     });
   });
 
-  const wins = resumeGames.filter(g => g.didWin === true && typeof g.opponentFpi === "number");
-  const losses = resumeGames.filter(g => g.didWin === false && typeof g.opponentFpi === "number");
-  const nullWins = resumeGames.filter(g => g.didWin === true && typeof g.opponentFpi !== "number");
-  const nullLosses = resumeGames.filter(g => g.didWin === false && typeof g.opponentFpi !== "number");
+  const hasRecord = g => typeof g.opponentWinPct === "number";
+  const wins = resumeGames.filter(g => g.didWin === true && hasRecord(g));
+  const losses = resumeGames.filter(g => g.didWin === false && hasRecord(g));
+  const nullWins = resumeGames.filter(g => g.didWin === true && !hasRecord(g));
+  const nullLosses = resumeGames.filter(g => g.didWin === false && !hasRecord(g));
 
-  wins.sort((a, b) => a.opponentFpi - b.opponentFpi);
-  losses.sort((a, b) => b.opponentFpi - a.opponentFpi);
+  // Rank by opponent win percentage; break ties on total wins, then FPI
+  const byOpponentRecord = (a, b) =>
+    b.opponentWinPct - a.opponentWinPct ||
+    b.opponentWins - a.opponentWins ||
+    (a.opponentFpi ?? Infinity) - (b.opponentFpi ?? Infinity);
+
+  wins.sort(byOpponentRecord);
+  losses.sort((a, b) => byOpponentRecord(b, a));
 
   const bestWins = [
     ...wins.slice(0, topN),

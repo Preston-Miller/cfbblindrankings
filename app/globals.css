@@ -671,3 +671,280 @@ button:hover {
     width: 100%;
   }
 }
+
+/* Compare Mode Styles */
+.team-card.compare-selected,
+.slot.filled.compare-selected {
+  border: 2px solid #c89211;
+  background: rgba(200, 146, 17, 0.08);
+  box-shadow: 0 0 0 2px rgba(200, 146, 17, 0.2);
+}
+
+.team-card {
+  position: relative;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.slot.filled {
+  position: relative;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+button.active {
+  background: #c89211;
+  color: #fff;
+}
+
+/* Comparison Modal */
+.comparison-modal {
+  width: min(95vw, 1400px);
+  height: auto;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.comparison-modal header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(19, 12, 14, 0.1);
+}
+
+.comparison-modal header h2 {
+  font-size: 1.3rem;
+}
+
+.comparison-modal .modal-close {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1001;
+  background: #f0f0f0;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.comparison-modal .modal-close:hover {
+  background: #e0e0e0;
+  transform: scale(1.1);
+}
+
+.comparison-container-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.comparison-team {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid rgba(19, 12, 14, 0.1);
+  border-radius: 12px;
+  padding: 12px;
+  background: #fafafa;
+}
+
+.comparison-team-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px 0;
+  font-size: 0.95rem;
+  color: #c89211;
+  font-weight: 600;
+}
+
+.comparison-team-logo {
+  max-width: 30px;
+  max-height: 30px;
+  object-fit: contain;
+}
+
+.comparison-team .modal-grid {
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.comparison-team .modal-card {
+  padding: 8px;
+  font-size: 0.85rem;
+}
+
+.comparison-team .modal-card strong {
+  font-size: 0.75rem;
+}
+
+.comparison-team .wins-losses {
+  margin-top: 8px;
+  gap: 8px;
+}
+
+.comparison-team .wins-losses section {
+  height: 180px;
+  padding: 8px;
+}
+
+.comparison-team .wins-losses h4 {
+  font-size: 0.7rem;
+  margin: 0 0 6px;
+}
+
+.comparison-team .result-list {
+  gap: 6px;
+}
+
+.comparison-team .result-line {
+  padding: 6px 8px;
+  font-size: 0.75rem;
+}
+
+.comparison-team .result-badge {
+  width: 24px;
+  height: 24px;
+  font-size: 0.7rem;
+}
+
+.comparison-team .result-main {
+  font-size: 0.8rem;
+}
+
+.comparison-team .result-meta {
+  font-size: 0.7rem;
+  gap: 6px;
+}
+
+@media (max-width: 1024px) {
+  .comparison-container-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .comparison-modal {
+    width: min(95vw, 100%);
+  }
+}
+
+/* Bracket Modal */
+.primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.bracket-modal {
+  width: min(95vw, 1200px);
+  height: auto;
+  max-height: 90vh;
+}
+
+.bracket-note {
+  margin: 0 0 16px;
+  font-size: 0.85rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.bracket {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.bracket-round {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 12px;
+}
+
+.bracket-round h4 {
+  margin: 0;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+  text-align: center;
+}
+
+.bracket-game {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.bracket-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 0.85rem;
+  min-height: 24px;
+}
+
+.bracket-team + .bracket-team {
+  border-top: 1px solid #e2e8f0;
+}
+
+.bracket-team.placeholder {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.bracket-seed {
+  font-weight: 700;
+  color: #c89211;
+  min-width: 18px;
+}
+
+.bracket-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.bracket-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bracket-aq {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(200, 146, 17, 0.15);
+  color: #8a640b;
+}
+
+.bracket-rank {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+@media (max-width: 900px) {
+  .bracket {
+    grid-template-columns: 1fr;
+  }
+}

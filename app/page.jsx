@@ -15,6 +15,12 @@ export default function Home() {
   const [showCheatSheet, setShowCheatSheet] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState(null);
   const [totalTeamLimit, setTotalTeamLimit] = useState(TEAM_LIMIT);
+  const [comparisonTeams, setComparisonTeams] = useState([]);
+  const [compareMode, setCompareMode] = useState(false);
+  const [showComparisonModal, setShowComparisonModal] = useState(false);
+  const [showBracket, setShowBracket] = useState(false);
+
+  const rankedCount = rankedTeams.filter(Boolean).length;
 
   // Load data on mount
   useEffect(() => {
@@ -124,6 +130,39 @@ export default function Home() {
 
   const sortedAvailableTeams = [...availableTeams].sort(getSortComparator(sortMode));
 
+  function handleCompareTeam(team) {
+    if (!team || !compareMode) return;
+    
+    setComparisonTeams(prev => {
+      // If team is already in comparison, remove it
+      if (prev.some(t => t.teamId === team.teamId)) {
+        return prev.filter(t => t.teamId !== team.teamId);
+      }
+      // If we have 4 teams, replace the first one
+      if (prev.length >= 4) {
+        return [prev[1], prev[2], prev[3], team];
+      }
+      // Otherwise add the team
+      const newTeams = [...prev, team];
+      // If we now have 4 teams, exit compare mode and open modal
+      if (newTeams.length === 4) {
+        setTimeout(() => {
+          setCompareMode(false);
+          setShowComparisonModal(true);
+        }, 100);
+      }
+      return newTeams;
+    });
+  }
+
+  function handleTeamClick(team) {
+    if (compareMode) {
+      handleCompareTeam(team);
+    } else {
+      setSelectedTeam(team);
+    }
+  }
+
   function parsePayload(payload) {
     if (!payload || !payload.includes(":")) return { type: null, value: null };
     const [type, value] = payload.split(":");
@@ -212,6 +251,16 @@ export default function Home() {
           >
             {revealTeams ? "Hide Teams" : "Reveal Teams"}
           </button>
+          {revealTeams && (
+            <button
+              className="primary-btn"
+              disabled={rankedCount < 12}
+              title={rankedCount < 12 ? `Rank at least 12 teams to build a bracket (${rankedCount}/12)` : undefined}
+              onClick={() => setShowBracket(true)}
+            >
+              See Bracket
+            </button>
+          )}
         </div>
         <button 
           className="cheat-sheet-toggle"
@@ -242,9 +291,25 @@ export default function Home() {
             </p>
             <p style={{ margin: '0' }}>
               <strong>Best Wins / Worst Losses</strong><br />
-              Grades the quality of a team's wins and losses using opponent FPI. Higher-rated opponents make wins more valuable; losing to weak teams hurts more.
+              Grades the quality of a team's wins and losses using the opponent's record (win percentage). Wins over teams with better records rank higher; losses to teams with worse records hurt more.
             </p>
           </div>
+        </div>
+      )}
+
+      {compareMode && (
+        <div style={{ 
+          background: 'rgba(200, 146, 17, 0.1)', 
+          border: '1px solid rgba(200, 146, 17, 0.3)', 
+          borderRadius: '8px', 
+          padding: '12px', 
+          marginBottom: '16px',
+          textAlign: 'center',
+          fontSize: '0.9rem',
+          color: '#130c0e',
+          fontWeight: '600'
+        }}>
+          Compare Mode: Click on up to 4 teams to compare them ({comparisonTeams.length}/4 selected)
         </div>
       )}
 
@@ -281,7 +346,8 @@ export default function Home() {
                 team={team}
                 revealTeams={revealTeams}
                 getConferenceLabel={getConferenceLabel}
-                onClick={() => setSelectedTeam(team)}
+                onClick={() => handleTeamClick(team)}
+                isInComparison={comparisonTeams.some(t => t.teamId === team.teamId)}
               />
             ))}
           </div>
@@ -290,15 +356,30 @@ export default function Home() {
         <div className="column" style={{ minHeight: '600px' }}>
           <h2>
             Top 25 Rankings
-            <button 
-              style={{ fontSize: '0.8rem' }}
-              onClick={() => {
-                setRankedTeams(Array(25).fill(null));
-                setAvailableTeams(latestResults.slice(0, totalTeamLimit));
-              }}
-            >
-              Clear
-            </button>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <button 
+                style={{ fontSize: '0.8rem' }}
+                className={compareMode ? 'active' : ''}
+                onClick={() => {
+                  setCompareMode(!compareMode);
+                  if (compareMode) {
+                    setComparisonTeams([]);
+                    setShowComparisonModal(false);
+                  }
+                }}
+              >
+                {compareMode ? 'Cancel Compare' : 'Compare Teams'}
+              </button>
+              <button 
+                style={{ fontSize: '0.8rem' }}
+                onClick={() => {
+                  setRankedTeams(Array(25).fill(null));
+                  setAvailableTeams(latestResults.slice(0, totalTeamLimit));
+                }}
+              >
+                Clear
+              </button>
+            </div>
           </h2>
           <div className="grid">
             {Array.from({ length: 25 }, (_, idx) => (
@@ -308,8 +389,9 @@ export default function Home() {
                 team={rankedTeams[idx]}
                 revealTeams={revealTeams}
                 getConferenceLabel={getConferenceLabel}
-                onClick={() => rankedTeams[idx] && setSelectedTeam(rankedTeams[idx])}
+                onClick={() => rankedTeams[idx] && handleTeamClick(rankedTeams[idx])}
                 onDrop={(payload) => handleDrop(payload, idx)}
+                isInComparison={rankedTeams[idx] ? comparisonTeams.some(t => t.teamId === rankedTeams[idx].teamId) : false}
               />
             ))}
           </div>
@@ -325,18 +407,61 @@ export default function Home() {
           onClose={() => setSelectedTeam(null)}
         />
       )}
+
+      {showBracket && revealTeams && (
+        <BracketModal
+          rankedTeams={rankedTeams}
+          onClose={() => setShowBracket(false)}
+        />
+      )}
+
+      {comparisonTeams.length >= 2 && showComparisonModal && (
+        <ComparisonModal
+          teams={comparisonTeams}
+          revealTeams={revealTeams}
+          getConferenceLabel={getConferenceLabel}
+          latestResults={latestResults}
+          onClose={() => {
+            setShowComparisonModal(false);
+            setComparisonTeams([]);
+            setCompareMode(false);
+          }}
+        />
+      )}
+      {comparisonTeams.length >= 2 && !showComparisonModal && (
+        <div style={{
+          position: 'fixed',
+          bottom: '20px',
+          right: '20px',
+          background: '#c89211',
+          color: '#fff',
+          padding: '12px 24px',
+          borderRadius: '8px',
+          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+          cursor: 'pointer',
+          zIndex: 999,
+          fontWeight: '600',
+          transition: 'transform 0.2s ease'
+        }}
+        onClick={() => setShowComparisonModal(true)}
+        onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.05)'}
+        onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+        >
+          View Comparison ({comparisonTeams.length} teams)
+        </div>
+      )}
     </div>
   );
 }
 
 // Team Card Component
-function TeamCard({ team, revealTeams, getConferenceLabel, onClick }) {
+function TeamCard({ team, revealTeams, getConferenceLabel, onClick, isInComparison }) {
   const displayName = revealTeams ? team.teamName : `Team ${team.teamId}`;
   const displayConference = getConferenceLabel(team.conference, revealTeams, team.teamName);
 
   return (
     <div 
-      className={`team-card ${revealTeams ? 'revealed' : ''}`}
+      className={`team-card ${revealTeams ? 'revealed' : ''} ${isInComparison ? 'compare-selected' : ''}`}
       onClick={onClick}
       draggable
       onDragStart={(e) => {
@@ -366,7 +491,7 @@ function TeamCard({ team, revealTeams, getConferenceLabel, onClick }) {
 }
 
 // Ranking Slot Component
-function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, onDrop }) {
+function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, onDrop, isInComparison }) {
   const [dragOver, setDragOver] = useState(false);
 
   if (!team) {
@@ -401,7 +526,7 @@ function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, on
 
   return (
     <div 
-      className={`slot filled ${revealTeams ? 'revealed' : ''} ${dragOver ? 'drag-over' : ''}`}
+      className={`slot filled ${revealTeams ? 'revealed' : ''} ${dragOver ? 'drag-over' : ''} ${isInComparison ? 'compare-selected' : ''}`}
       onClick={onClick}
       draggable
       onDragStart={(e) => {
@@ -512,11 +637,11 @@ function WinLossItem({ item, isWin, revealTeams, latestResults, getConferenceLab
   const [expanded, setExpanded] = useState(false);
   const opponent = revealTeams ? item.opponentName || "Unknown" : "Opponent Hidden";
   const location = item.location === "home" ? "Home" : item.location === "away" ? "Away" : "Neutral";
-  const oppFpi = typeof item.opponentFpi === "number" ? item.opponentFpi : "N/A";
   const score = `${item.teamPoints ?? "?"}-${item.opponentPoints ?? "?"}`;
   const week = item.week ?? "?";
   const opponentId = item.opponentId;
   const opponentTeam = opponentId ? latestResults.find(t => t.teamId === opponentId) : null;
+  const oppRecord = opponentTeam ? `${opponentTeam.wins}-${opponentTeam.losses}` : "N/A";
 
   return (
     <li className="result-line">
@@ -537,7 +662,7 @@ function WinLossItem({ item, isWin, revealTeams, latestResults, getConferenceLab
           )}
         </div>
         <div className="result-meta">
-          <span>Opp FPI: {oppFpi}</span>
+          <span>Opp Record: {oppRecord}</span>
           <span>Score: {score}</span>
           <span>Week {week}</span>
         </div>
@@ -579,3 +704,227 @@ function WinLossItem({ item, isWin, revealTeams, latestResults, getConferenceLab
   );
 }
 
+// Comparison Modal Component
+function ComparisonModal({ teams, revealTeams, getConferenceLabel, latestResults, onClose }) {
+  if (teams.length < 2) return null;
+
+  function renderTeamComparison(team) {
+    const displayName = revealTeams ? team.teamName : `Team ${team.teamId}`;
+    const displayConference = getConferenceLabel(team.conference, revealTeams, team.teamName);
+
+    return (
+      <div className="comparison-team" key={team.teamId}>
+        <h3 className="comparison-team-title">
+          {team.logoUrl && revealTeams && (
+            <img 
+              src={team.logoUrl} 
+              alt={team.teamName} 
+              className="comparison-team-logo"
+              onError={(e) => e.target.style.display = 'none'}
+            />
+          )}
+          {displayName}
+        </h3>
+        <div className="modal-grid">
+          <div className="modal-card">
+            <strong>Conference</strong>
+            <div>{displayConference}</div>
+          </div>
+          <div className="modal-card">
+            <strong>Record</strong>
+            <div>{team.wins}-{team.losses}</div>
+          </div>
+          <div className="modal-card">
+            <strong>FPI</strong>
+            <div>{team.fpi ?? "N/A"}</div>
+          </div>
+          <div className="modal-card">
+            <strong>Strength of Record</strong>
+            <div>{team.strengthOfRecord ?? "N/A"}</div>
+          </div>
+          <div className="modal-card">
+            <strong>Strength of Schedule</strong>
+            <div>{team.strengthOfSchedule ?? "N/A"}</div>
+          </div>
+          <div className="modal-card">
+            <strong>SP+</strong>
+            <div>{team.spPlus ?? "N/A"}</div>
+          </div>
+        </div>
+        <div className="wins-losses">
+          <section>
+            <h4>Best Wins</h4>
+            <ul className="result-list">
+              {team.bestWins?.map((win, idx) => (
+                <WinLossItem key={idx} item={win} isWin={true} revealTeams={revealTeams} latestResults={latestResults} getConferenceLabel={getConferenceLabel} />
+              )) || <li>N/A</li>}
+            </ul>
+          </section>
+          <section>
+            <h4>Worst Losses</h4>
+            <ul className="result-list">
+              {team.worstLosses?.map((loss, idx) => (
+                <WinLossItem key={idx} item={loss} isWin={false} revealTeams={revealTeams} latestResults={latestResults} getConferenceLabel={getConferenceLabel} />
+              )) || <li>N/A</li>}
+            </ul>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal comparison-modal" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <h2>Team Comparison ({teams.length} teams)</h2>
+          <button className="modal-close" onClick={onClose}>&times;</button>
+        </header>
+        <div className="comparison-container-grid">
+          {teams.map(team => renderTeamComparison(team))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Builds a 12-team CFP field from the user's rankings: the five highest-ranked
+// conference "champions" (best-ranked team per conference) get auto bids, the
+// next seven best teams are at-large, and seeding follows ranking order.
+function buildBracket(rankedTeams) {
+  const ranked = rankedTeams.filter(Boolean);
+  const seenConferences = new Set();
+  const champions = [];
+
+  ranked.forEach(team => {
+    const conference = team.conference;
+    if (!conference || conference === "FBS Independents" || seenConferences.has(conference)) return;
+    seenConferences.add(conference);
+    champions.push(team);
+  });
+
+  const autoBidIds = new Set(champions.slice(0, 5).map(t => t.teamId));
+  const atLarge = ranked
+    .filter(t => !autoBidIds.has(t.teamId))
+    .slice(0, 12 - autoBidIds.size);
+  const atLargeIds = new Set(atLarge.map(t => t.teamId));
+
+  const field = ranked.filter(t => autoBidIds.has(t.teamId) || atLargeIds.has(t.teamId));
+  const fieldIds = new Set(field.map(t => t.teamId));
+
+  const seeds = field.map((team, idx) => ({
+    team,
+    seed: idx + 1,
+    rank: rankedTeams.indexOf(team) + 1,
+    autoBid: autoBidIds.has(team.teamId),
+  }));
+
+  const bumped = ranked
+    .slice(0, 12)
+    .filter(t => !fieldIds.has(t.teamId))
+    .map(team => ({ team, rank: rankedTeams.indexOf(team) + 1 }));
+
+  return { seeds, bumped };
+}
+
+// Bracket Modal Component
+function BracketModal({ rankedTeams, onClose }) {
+  const { seeds, bumped } = buildBracket(rankedTeams);
+  const bySeed = seed => seeds[seed - 1];
+
+  // Ordered top to bottom so each pair of quarterfinals feeds one semifinal
+  const firstRound = [[8, 9], [5, 12], [7, 10], [6, 11]];
+  const quarterfinals = [1, 4, 2, 3];
+
+  function renderEntry(entry) {
+    if (!entry) return <div className="bracket-team placeholder">TBD</div>;
+    const { team, seed, rank, autoBid } = entry;
+    return (
+      <div className="bracket-team">
+        <span className="bracket-seed">{seed}</span>
+        {team.logoUrl && (
+          <img
+            src={team.logoUrl}
+            alt={team.teamName}
+            className="bracket-logo"
+            onError={(e) => e.target.style.display = 'none'}
+          />
+        )}
+        <span className="bracket-name">{team.teamName}</span>
+        {autoBid && <span className="bracket-aq" title="Automatic bid (projected conference champion)">AQ</span>}
+        <span className="bracket-rank">#{rank}</span>
+      </div>
+    );
+  }
+
+  function renderPlaceholder(label) {
+    return <div className="bracket-team placeholder">{label}</div>;
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal bracket-modal" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <h2>Projected 12-Team Playoff</h2>
+          <button className="modal-close" onClick={onClose}>&times;</button>
+        </header>
+        <p className="bracket-note">
+          Highest-ranked team in each conference is treated as its champion. The top five champions
+          earn automatic bids (AQ); seeds follow your rankings. Seeds 1–4 get first-round byes.
+        </p>
+
+        <div className="bracket">
+          <div className="bracket-round">
+            <h4>First Round</h4>
+            {firstRound.map(([high, low]) => (
+              <div className="bracket-game" key={high}>
+                {renderEntry(bySeed(high))}
+                {renderEntry(bySeed(low))}
+              </div>
+            ))}
+          </div>
+
+          <div className="bracket-round">
+            <h4>Quarterfinals</h4>
+            {quarterfinals.map((seed, idx) => {
+              const [high, low] = firstRound[idx];
+              return (
+                <div className="bracket-game" key={seed}>
+                  {renderEntry(bySeed(seed))}
+                  {renderPlaceholder(`Winner ${high}/${low}`)}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bracket-round">
+            <h4>Semifinals</h4>
+            <div className="bracket-game">
+              {renderPlaceholder("Winner QF 1/8/9")}
+              {renderPlaceholder("Winner QF 4/5/12")}
+            </div>
+            <div className="bracket-game">
+              {renderPlaceholder("Winner QF 2/7/10")}
+              {renderPlaceholder("Winner QF 3/6/11")}
+            </div>
+          </div>
+
+          <div className="bracket-round">
+            <h4>Championship</h4>
+            <div className="bracket-game">
+              {renderPlaceholder("Semifinal winner")}
+              {renderPlaceholder("Semifinal winner")}
+            </div>
+          </div>
+        </div>
+
+        {bumped.length > 0 && (
+          <p className="bracket-note">
+            Bumped by auto bids:{" "}
+            {bumped.map(({ team, rank }) => `${team.teamName} (#${rank})`).join(", ")}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
