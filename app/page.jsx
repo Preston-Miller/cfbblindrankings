@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import './globals.css';
+import { renderRankingsImage } from './shareImage';
 
 const TEAM_LIMIT = Infinity;
 const STORAGE_KEY = "blindRankingsCFBState/v2";
@@ -19,6 +20,8 @@ export default function Home() {
   const [compareMode, setCompareMode] = useState(false);
   const [showComparisonModal, setShowComparisonModal] = useState(false);
   const [showBracket, setShowBracket] = useState(false);
+  const [showSharePrompt, setShowSharePrompt] = useState(false);
+  const revealTimerRef = useRef(null);
   // Tap-to-place for touch screens: holds a drag payload ("available:<id>" or "slot:<idx>")
   const [placing, setPlacing] = useState(null);
   // Narrow screens show the board as the main view and the team list as a sheet
@@ -364,17 +367,42 @@ export default function Home() {
   return (
     <div className="app-shell">
       <header className="hero">
-        <h1>CFB Blind Resume Rankings</h1>
-        <p className="hero-wide">
-          Drag and drop teams purely by resume data. Reveal identities only when you're ready to see
-          who earned each slot.
-        </p>
-        <p className="hero-compact">
-          Rank teams on résumé alone. Reveal who they are when you're ready.
-        </p>
+        <h1>{isCompact ? "CFB Blind Rankings" : "CFB Blind Resume Rankings"}</h1>
+        {isCompact ? (
+          <div className="app-bar-actions">
+            {revealTeams && (
+              <button
+                className="icon-btn"
+                aria-label="Share your Top 25"
+                title="Share your Top 25"
+                disabled={rankedCount === 0}
+                onClick={() => setShowSharePrompt(true)}
+              >
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 3v12" />
+                  <path d="M7 8l5-5 5 5" />
+                  <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+                </svg>
+              </button>
+            )}
+            <button
+              className="icon-btn"
+              aria-label="Stat Descriptions"
+              title="Stat Descriptions"
+              onClick={() => setShowCheatSheet(true)}
+            >
+              ?
+            </button>
+          </div>
+        ) : (
+          <p>
+            Drag and drop teams purely by resume data. Reveal identities only when you're ready to see
+            who earned each slot.
+          </p>
+        )}
       </header>
 
-      <section className="controls">
+      <section className={`controls ${revealTeams ? 'revealed' : ''}`}>
         <div className="controls-left">
           <div className="sort-container">
             <span className="sort-hint">Order teams by:</span>
@@ -389,8 +417,17 @@ export default function Home() {
             </select>
           </div>
           <button 
-            className="primary-btn"
-            onClick={() => setRevealTeams(!revealTeams)}
+            className="primary-btn reveal-btn"
+            onClick={() => {
+              const nextReveal = !revealTeams;
+              setRevealTeams(nextReveal);
+              clearTimeout(revealTimerRef.current);
+              if (nextReveal && rankedCount > 0) {
+                revealTimerRef.current = setTimeout(() => setShowSharePrompt(true), 3000);
+              } else {
+                setShowSharePrompt(false);
+              }
+            }}
           >
             {revealTeams ? "Hide Teams" : "Reveal Teams"}
           </button>
@@ -404,13 +441,16 @@ export default function Home() {
               See Bracket
             </button>
           )}
+
         </div>
-        <button 
-          className="cheat-sheet-toggle"
-          onClick={() => setShowCheatSheet(!showCheatSheet)}
-        >
-          Stat Descriptions
-        </button>
+        {!isCompact && (
+          <button 
+            className="cheat-sheet-toggle"
+            onClick={() => setShowCheatSheet(!showCheatSheet)}
+          >
+            Stat Descriptions
+          </button>
+        )}
       </section>
 
       {showCheatSheet && (
@@ -427,7 +467,7 @@ export default function Home() {
               </p>
               <p style={{ margin: '0 0 12px' }}>
                 <strong>SOR (Strength of Record)</strong><br />
-                Rates how impressive a team's record is compared to what an average top-25 team would be expected to do against the same schedule. Lower = a more accomplished résumé.
+                Rates how impressive a team's record is compared to what an average top-25 team would be expected to do against the same schedule. Lower = a more accomplished resume.
               </p>
               <p style={{ margin: '0 0 12px' }}>
                 <strong>SOS (Strength of Schedule)</strong><br />
@@ -509,11 +549,11 @@ export default function Home() {
 
         <div className="column" style={{ minHeight: isCompact ? 0 : '600px' }}>
           <h2>
-            Top 25 Rankings
+            {isCompact ? "Top 25" : "Top 25 Rankings"}
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
               <button 
                 style={{ fontSize: '0.8rem' }}
-                className={compareMode ? 'active' : ''}
+                className={`board-action ${compareMode ? 'active' : ''}`}
                 onClick={() => {
                   setCompareMode(!compareMode);
                   if (compareMode) {
@@ -522,10 +562,13 @@ export default function Home() {
                   }
                 }}
               >
-                {compareMode ? 'Cancel Compare' : 'Compare Teams'}
+                {compareMode
+                  ? (isCompact ? 'Cancel' : 'Cancel Compare')
+                  : (isCompact ? 'Compare' : 'Compare Teams')}
               </button>
               <button 
                 style={{ fontSize: '0.8rem' }}
+                className="board-action quiet"
                 onClick={() => {
                   setRankedTeams(Array(25).fill(null));
                   setAvailableTeams(latestResults.slice(0, totalTeamLimit));
@@ -638,6 +681,13 @@ export default function Home() {
               },
             };
           })())}
+        />
+      )}
+
+      {showSharePrompt && revealTeams && (
+        <SharePrompt
+          rankedTeams={rankedTeams}
+          onClose={() => setShowSharePrompt(false)}
         />
       )}
 
@@ -1247,6 +1297,72 @@ function BracketModal({ rankedTeams, onClose }) {
             {bumped.map(({ team, rank }) => `${team.teamName} (#${rank})`).join(", ")}
           </p>
         )}
+      </div>
+    </div>
+  );
+}
+
+// Share Prompt Component (shown a few seconds after revealing teams)
+function SharePrompt({ rankedTeams, onClose }) {
+  const [image, setImage] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let previewUrl = null;
+    let cancelled = false;
+    renderRankingsImage(rankedTeams)
+      .then(blob => {
+        if (cancelled) return;
+        previewUrl = URL.createObjectURL(blob);
+        setImage({ blob, previewUrl });
+      })
+      .catch(err => {
+        console.error("Failed to render share image:", err);
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [rankedTeams]);
+
+  async function handleShare() {
+    const file = new File([image.blob], "my-cfb-top-25.png", { type: "image/png" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: "My CFB Top 25",
+          text: `My CFB Top 25. Make yours at ${window.location.origin}`,
+        });
+      } else {
+        const link = document.createElement("a");
+        link.href = image.previewUrl;
+        link.download = file.name;
+        link.click();
+      }
+      onClose();
+    } catch (err) {
+      if (err.name !== "AbortError") console.error("Failed to share rankings:", err);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal share-modal" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <h2>Share your Top 25</h2>
+          <button className="modal-close" onClick={onClose}>&times;</button>
+        </header>
+        <div className="share-preview">
+          {image && <img src={image.previewUrl} alt="Your Top 25 rankings" />}
+          {!image && !failed && <span>Creating your image…</span>}
+          {failed && <span>Couldn't create the image. Try again in a moment.</span>}
+        </div>
+        <div className="share-actions">
+          <button className="primary-btn" disabled={!image} onClick={handleShare}>Share</button>
+          <button className="sheet-place-btn secondary" onClick={onClose}>Not now</button>
+        </div>
       </div>
     </div>
   );

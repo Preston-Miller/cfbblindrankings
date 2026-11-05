@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata = {
   title: "Blind Rankings CFB",
-  description: "Drag and drop teams purely by résumé data. Reveal identities only when you're ready to see who earned each slot.",
+  description: "Drag and drop teams purely by resume data. Reveal identities only when you're ready to see who earned each slot.",
 };
 
 export default function RootLayout({ children }) {
