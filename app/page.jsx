@@ -21,12 +21,24 @@ export default function Home() {
   const [showBracket, setShowBracket] = useState(false);
   // Tap-to-place for touch screens: holds a drag payload ("available:<id>" or "slot:<idx>")
   const [placing, setPlacing] = useState(null);
+  // Narrow screens show the board as the main view and the team list as a sheet
+  const [isCompact, setIsCompact] = useState(false);
+  const [showTeamSheet, setShowTeamSheet] = useState(false);
+  const [sheetTargetSlot, setSheetTargetSlot] = useState(null);
 
   const rankedCount = rankedTeams.filter(Boolean).length;
 
   // Load data on mount
   useEffect(() => {
     loadResumes();
+  }, []);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 960px)");
+    const update = () => setIsCompact(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
   }, []);
 
   // Restore state from localStorage
@@ -222,7 +234,26 @@ export default function Home() {
       setPlacing(null);
     } else if (rankedTeams[idx]) {
       handleTeamClick(rankedTeams[idx]);
+    } else if (isCompact) {
+      openTeamSheet(idx);
     }
+  }
+
+  function openTeamSheet(targetSlot = null) {
+    setPlacing(null);
+    setSheetTargetSlot(targetSlot);
+    setShowTeamSheet(true);
+  }
+
+  function placeFromSheet(team) {
+    const payload = `available:${team.teamId}`;
+    if (sheetTargetSlot !== null) {
+      handleDrop(payload, sheetTargetSlot);
+    } else {
+      startPlacing(payload);
+    }
+    setShowTeamSheet(false);
+    setSheetTargetSlot(null);
   }
 
   function getPlacingTeam() {
@@ -250,9 +281,12 @@ export default function Home() {
     <div className="app-shell">
       <header className="hero">
         <h1>CFB Blind Resume Rankings</h1>
-        <p>
+        <p className="hero-wide">
           Drag and drop teams purely by resume data. Reveal identities only when you're ready to see
           who earned each slot.
+        </p>
+        <p className="hero-compact">
+          Rank teams on résumé alone. Reveal who they are when you're ready.
         </p>
       </header>
 
@@ -278,7 +312,7 @@ export default function Home() {
           </button>
           {revealTeams && (
             <button
-              className="primary-btn"
+              className="primary-btn bracket-btn"
               disabled={rankedCount < 12}
               title={rankedCount < 12 ? `Rank at least 12 teams to build a bracket (${rankedCount}/12)` : undefined}
               onClick={() => setShowBracket(true)}
@@ -296,28 +330,34 @@ export default function Home() {
       </section>
 
       {showCheatSheet && (
-        <div className={`cheat-sheet-panel ${showCheatSheet ? 'visible' : ''}`}>
-          <div style={{ color: '#0f172a', lineHeight: '1.6', fontSize: '0.9rem' }}>
-            <p style={{ margin: '0 0 12px' }}>
-              <strong>FPI (Football Power Index)</strong><br />
-              ESPN's predictive power rating. Measures how strong a team is overall. Lower rank = stronger team.
-            </p>
-            <p style={{ margin: '0 0 12px' }}>
-              <strong>SOR (Strength of Record)</strong><br />
-              Rates how impressive a team's record is compared to what an average top-25 team would be expected to do against the same schedule. Lower = a more accomplished résumé.
-            </p>
-            <p style={{ margin: '0 0 12px' }}>
-              <strong>SOS (Strength of Schedule)</strong><br />
-              Measures how difficult the team's schedule has been or will be. Lower = a tougher schedule.
-            </p>
-            <p style={{ margin: '0 0 12px' }}>
-              <strong>SP+</strong><br />
-              Bill Connelly's tempo- and opponent-adjusted efficiency rating. Evaluates offense, defense, and special teams. Lower rank = more efficient team performance.
-            </p>
-            <p style={{ margin: '0' }}>
-              <strong>Best Wins / Worst Losses</strong><br />
-              Grades the quality of a team's wins and losses using the opponent's record (win percentage). Wins over teams with better records rank higher; losses to teams with worse records hurt more.
-            </p>
+        <div className="modal-backdrop" onClick={() => setShowCheatSheet(false)}>
+          <div className="modal stat-guide-modal" onClick={(e) => e.stopPropagation()}>
+            <header>
+              <h2>Stat Descriptions</h2>
+              <button className="modal-close" onClick={() => setShowCheatSheet(false)}>&times;</button>
+            </header>
+            <div style={{ color: '#0f172a', lineHeight: '1.6', fontSize: '0.9rem' }}>
+              <p style={{ margin: '0 0 12px' }}>
+                <strong>FPI (Football Power Index)</strong><br />
+                ESPN's predictive power rating. Measures how strong a team is overall. Lower rank = stronger team.
+              </p>
+              <p style={{ margin: '0 0 12px' }}>
+                <strong>SOR (Strength of Record)</strong><br />
+                Rates how impressive a team's record is compared to what an average top-25 team would be expected to do against the same schedule. Lower = a more accomplished résumé.
+              </p>
+              <p style={{ margin: '0 0 12px' }}>
+                <strong>SOS (Strength of Schedule)</strong><br />
+                Measures how difficult the team's schedule has been or will be. Lower = a tougher schedule.
+              </p>
+              <p style={{ margin: '0 0 12px' }}>
+                <strong>SP+</strong><br />
+                Bill Connelly's tempo- and opponent-adjusted efficiency rating. Evaluates offense, defense, and special teams. Lower rank = more efficient team performance.
+              </p>
+              <p style={{ margin: '0' }}>
+                <strong>Best Wins / Worst Losses</strong><br />
+                Grades the quality of a team's wins and losses using the opponent's record (win percentage). Wins over teams with better records rank higher; losses to teams with worse records hurt more.
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -339,6 +379,7 @@ export default function Home() {
       )}
 
       <div className="board">
+        {!isCompact && (
         <div className="column column-scroll" style={{ minHeight: '600px' }}>
           <h2>
             Available Teams
@@ -380,8 +421,9 @@ export default function Home() {
             ))}
           </div>
         </div>
+        )}
 
-        <div className="column" style={{ minHeight: '600px' }}>
+        <div className="column" style={{ minHeight: isCompact ? 0 : '600px' }}>
           <h2>
             Top 25 Rankings
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -443,6 +485,31 @@ export default function Home() {
         </div>
       )}
 
+      {isCompact && !placing && !showTeamSheet && (
+        <button className="teams-fab" onClick={() => openTeamSheet()}>
+          Teams ({availableTeams.length})
+        </button>
+      )}
+
+      {isCompact && showTeamSheet && (
+        <TeamSheet
+          teams={sortedAvailableTeams}
+          sortMode={sortMode}
+          onSortChange={setSortMode}
+          targetSlot={sheetTargetSlot}
+          revealTeams={revealTeams}
+          getConferenceLabel={getConferenceLabel}
+          compareMode={compareMode}
+          comparisonTeams={comparisonTeams}
+          onCompare={handleCompareTeam}
+          onShowStats={setSelectedTeam}
+          onClose={() => {
+            setShowTeamSheet(false);
+            setSheetTargetSlot(null);
+          }}
+        />
+      )}
+
       {selectedTeam && (
         <TeamModal
           team={selectedTeam}
@@ -450,6 +517,26 @@ export default function Home() {
           getConferenceLabel={getConferenceLabel}
           latestResults={latestResults}
           onClose={() => setSelectedTeam(null)}
+          placeLabel={sheetTargetSlot !== null ? `Place at #${sheetTargetSlot + 1}` : "Place"}
+          onPlace={showTeamSheet && availableTeams.some(t => t.teamId === selectedTeam.teamId)
+            ? () => {
+                placeFromSheet(selectedTeam);
+                setSelectedTeam(null);
+              }
+            : null}
+          {...(isCompact && rankedTeams.some(t => t?.teamId === selectedTeam.teamId) && (() => {
+            const idx = rankedTeams.findIndex(t => t?.teamId === selectedTeam.teamId);
+            return {
+              onMove: () => {
+                startPlacing(`slot:${idx}`);
+                setSelectedTeam(null);
+              },
+              onRemove: () => {
+                handleReturnToAvailable(`slot:${idx}`);
+                setSelectedTeam(null);
+              },
+            };
+          })())}
         />
       )}
 
@@ -500,7 +587,7 @@ export default function Home() {
 }
 
 // Team Card Component
-function TeamCard({ team, revealTeams, getConferenceLabel, onClick, onPlace, isPlacing, isInComparison }) {
+function TeamCard({ team, revealTeams, getConferenceLabel, onClick, onPlace, isPlacing, isInComparison, children }) {
   const displayName = revealTeams ? team.teamName : `Team ${team.teamId}`;
   const displayConference = getConferenceLabel(team.conference, revealTeams, team.teamName);
 
@@ -508,7 +595,7 @@ function TeamCard({ team, revealTeams, getConferenceLabel, onClick, onPlace, isP
     <div
       className={`team-card ${revealTeams ? 'revealed' : ''} ${isInComparison ? 'compare-selected' : ''} ${isPlacing ? 'placing-source' : ''}`}
       onClick={onClick}
-      draggable
+      draggable={!!onPlace}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", `available:${team.teamId}`);
         e.dataTransfer.effectAllowed = "move";
@@ -531,15 +618,58 @@ function TeamCard({ team, revealTeams, getConferenceLabel, onClick, onPlace, isP
         <span className="badge">FPI: {typeof team.fpi === "number" ? team.fpi : "N/A"}</span>
         <span className="badge">SOR: {typeof team.strengthOfRecord === "number" ? team.strengthOfRecord : "N/A"}</span>
       </div>
-      <button
-        className="place-btn"
-        onClick={(e) => {
-          e.stopPropagation();
-          onPlace();
-        }}
-      >
-        {isPlacing ? "Cancel" : "Rank"}
-      </button>
+      {onPlace && (
+        <button
+          className="place-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onPlace();
+          }}
+        >
+          {isPlacing ? "Cancel" : "Rank"}
+        </button>
+      )}
+      {children}
+    </div>
+  );
+}
+
+// Team Sheet Component (team list popup on narrow screens)
+function TeamSheet({ teams, sortMode, onSortChange, targetSlot, revealTeams, getConferenceLabel, compareMode, comparisonTeams, onCompare, onShowStats, onClose }) {
+  return (
+    <div className="modal-backdrop sheet-backdrop" onClick={onClose}>
+      <div className="team-sheet" onClick={(e) => e.stopPropagation()}>
+        <header>
+          <h2>
+            {targetSlot !== null ? `Pick a team for #${targetSlot + 1}` : "Available Teams"}
+            <small> ({teams.length})</small>
+          </h2>
+          <button className="modal-close" onClick={onClose}>&times;</button>
+        </header>
+        <div className="sheet-toolbar">
+          <span className="sort-hint">Order by:</span>
+          <select className="sort-select" value={sortMode} onChange={(e) => onSortChange(e.target.value)}>
+            <option value="fpi">FPI</option>
+            <option value="record">Record</option>
+            <option value="sor">SOR</option>
+          </select>
+        </div>
+        <p className="sheet-hint">
+          {compareMode ? "Tap teams to add them to the comparison" : "Tap a team to see its stats and place it"}
+        </p>
+        <div className="list sheet-list">
+          {teams.map(team => (
+            <TeamCard
+              key={team.teamId}
+              team={team}
+              revealTeams={revealTeams}
+              getConferenceLabel={getConferenceLabel}
+              onClick={() => compareMode ? onCompare(team) : onShowStats(team)}
+              isInComparison={comparisonTeams.some(t => t.teamId === team.teamId)}
+            />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -647,7 +777,7 @@ function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, on
 }
 
 // Team Modal Component (simplified for now)
-function TeamModal({ team, revealTeams, getConferenceLabel, latestResults, onClose }) {
+function TeamModal({ team, revealTeams, getConferenceLabel, latestResults, onClose, onPlace, placeLabel, onMove, onRemove }) {
   const displayName = revealTeams ? team.teamName : `Team ${team.teamId}`;
   const displayConference = getConferenceLabel(team.conference, revealTeams, team.teamName);
 
@@ -656,7 +786,18 @@ function TeamModal({ team, revealTeams, getConferenceLabel, latestResults, onClo
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <header>
           <h2>{displayName}</h2>
-          <button className="modal-close" onClick={onClose}>&times;</button>
+          <div className="modal-header-actions">
+            {onPlace && (
+              <button className="sheet-place-btn" onClick={onPlace}>{placeLabel}</button>
+            )}
+            {onMove && (
+              <button className="sheet-place-btn" onClick={onMove}>Move</button>
+            )}
+            {onRemove && (
+              <button className="sheet-place-btn secondary" onClick={onRemove}>Remove</button>
+            )}
+            <button className="modal-close" onClick={onClose}>&times;</button>
+          </div>
         </header>
         <div className="modal-grid">
           <div className="modal-card">
