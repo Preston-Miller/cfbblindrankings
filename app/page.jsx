@@ -19,6 +19,8 @@ export default function Home() {
   const [compareMode, setCompareMode] = useState(false);
   const [showComparisonModal, setShowComparisonModal] = useState(false);
   const [showBracket, setShowBracket] = useState(false);
+  // Tap-to-place for touch screens: holds a drag payload ("available:<id>" or "slot:<idx>")
+  const [placing, setPlacing] = useState(null);
 
   const rankedCount = rankedTeams.filter(Boolean).length;
 
@@ -207,6 +209,29 @@ export default function Home() {
     setRankedTeams(newRanked);
   }
 
+  function startPlacing(payload) {
+    setPlacing(prev => (prev === payload ? null : payload));
+    if (payload.startsWith("available:")) {
+      document.querySelector(".grid")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function handleSlotClick(idx) {
+    if (placing) {
+      handleDrop(placing, idx);
+      setPlacing(null);
+    } else if (rankedTeams[idx]) {
+      handleTeamClick(rankedTeams[idx]);
+    }
+  }
+
+  function getPlacingTeam() {
+    const { type, value } = parsePayload(placing);
+    if (type === "available") return availableTeams.find(t => String(t.teamId) === value);
+    if (type === "slot") return rankedTeams[Number(value)];
+    return null;
+  }
+
   function handleReturnToAvailable(payload) {
     const { type, value } = parsePayload(payload);
     if (type !== "slot") return;
@@ -320,7 +345,8 @@ export default function Home() {
             <small> ({availableTeams.length} teams)</small>
           </h2>
           <p style={{ fontSize: '0.8rem', color: '#475569', margin: '0 0 8px 0', fontWeight: 'normal' }}>
-            Drag teams to ranking slots • Click a team's card to see all stats
+            <span className="hint-pointer">Drag teams to ranking slots • Click a team's card to see all stats</span>
+            <span className="hint-touch">Tap Rank, then tap a slot • Tap a team's card to see all stats</span>
           </p>
           <div 
             className="list"
@@ -347,6 +373,8 @@ export default function Home() {
                 revealTeams={revealTeams}
                 getConferenceLabel={getConferenceLabel}
                 onClick={() => handleTeamClick(team)}
+                onPlace={() => startPlacing(`available:${team.teamId}`)}
+                isPlacing={placing === `available:${team.teamId}`}
                 isInComparison={comparisonTeams.some(t => t.teamId === team.teamId)}
               />
             ))}
@@ -375,13 +403,14 @@ export default function Home() {
                 onClick={() => {
                   setRankedTeams(Array(25).fill(null));
                   setAvailableTeams(latestResults.slice(0, totalTeamLimit));
+                  setPlacing(null);
                 }}
               >
                 Clear
               </button>
             </div>
           </h2>
-          <div className="grid">
+          <div className={`grid ${placing ? 'placing' : ''}`}>
             {Array.from({ length: 25 }, (_, idx) => (
               <RankingSlot
                 key={idx}
@@ -389,14 +418,30 @@ export default function Home() {
                 team={rankedTeams[idx]}
                 revealTeams={revealTeams}
                 getConferenceLabel={getConferenceLabel}
-                onClick={() => rankedTeams[idx] && handleTeamClick(rankedTeams[idx])}
+                onClick={() => handleSlotClick(idx)}
                 onDrop={(payload) => handleDrop(payload, idx)}
+                onMove={() => startPlacing(`slot:${idx}`)}
+                onRemove={() => {
+                  handleReturnToAvailable(`slot:${idx}`);
+                  setPlacing(null);
+                }}
+                isPlacing={placing === `slot:${idx}`}
                 isInComparison={rankedTeams[idx] ? comparisonTeams.some(t => t.teamId === rankedTeams[idx].teamId) : false}
               />
             ))}
           </div>
         </div>
       </div>
+
+      {placing && getPlacingTeam() && (
+        <div className="placing-bar">
+          <span>
+            Tap a slot to place{" "}
+            <strong>{revealTeams ? getPlacingTeam().teamName : `Team ${getPlacingTeam().teamId}`}</strong>
+          </span>
+          <button onClick={() => setPlacing(null)}>Cancel</button>
+        </div>
+      )}
 
       {selectedTeam && (
         <TeamModal
@@ -455,13 +500,13 @@ export default function Home() {
 }
 
 // Team Card Component
-function TeamCard({ team, revealTeams, getConferenceLabel, onClick, isInComparison }) {
+function TeamCard({ team, revealTeams, getConferenceLabel, onClick, onPlace, isPlacing, isInComparison }) {
   const displayName = revealTeams ? team.teamName : `Team ${team.teamId}`;
   const displayConference = getConferenceLabel(team.conference, revealTeams, team.teamName);
 
   return (
-    <div 
-      className={`team-card ${revealTeams ? 'revealed' : ''} ${isInComparison ? 'compare-selected' : ''}`}
+    <div
+      className={`team-card ${revealTeams ? 'revealed' : ''} ${isInComparison ? 'compare-selected' : ''} ${isPlacing ? 'placing-source' : ''}`}
       onClick={onClick}
       draggable
       onDragStart={(e) => {
@@ -486,18 +531,28 @@ function TeamCard({ team, revealTeams, getConferenceLabel, onClick, isInComparis
         <span className="badge">FPI: {typeof team.fpi === "number" ? team.fpi : "N/A"}</span>
         <span className="badge">SOR: {typeof team.strengthOfRecord === "number" ? team.strengthOfRecord : "N/A"}</span>
       </div>
+      <button
+        className="place-btn"
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlace();
+        }}
+      >
+        {isPlacing ? "Cancel" : "Rank"}
+      </button>
     </div>
   );
 }
 
 // Ranking Slot Component
-function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, onDrop, isInComparison }) {
+function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, onDrop, onMove, onRemove, isPlacing, isInComparison }) {
   const [dragOver, setDragOver] = useState(false);
 
   if (!team) {
     return (
-      <div 
+      <div
         className={`slot ${dragOver ? 'drag-over' : ''}`}
+        onClick={onClick}
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
@@ -526,7 +581,7 @@ function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, on
 
   return (
     <div 
-      className={`slot filled ${revealTeams ? 'revealed' : ''} ${dragOver ? 'drag-over' : ''} ${isInComparison ? 'compare-selected' : ''}`}
+      className={`slot filled ${revealTeams ? 'revealed' : ''} ${dragOver ? 'drag-over' : ''} ${isInComparison ? 'compare-selected' : ''} ${isPlacing ? 'placing-source' : ''}`}
       onClick={onClick}
       draggable
       onDragStart={(e) => {
@@ -566,6 +621,26 @@ function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, on
           <span className="badge">FPI: {typeof team.fpi === "number" ? team.fpi : "N/A"}</span>
           <span className="badge">SOR: {typeof team.strengthOfRecord === "number" ? team.strengthOfRecord : "N/A"}</span>
         </div>
+      </div>
+      <div className="slot-actions">
+        <button
+          className="place-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMove();
+          }}
+        >
+          {isPlacing ? "Cancel" : "Move"}
+        </button>
+        <button
+          className="place-btn secondary"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove();
+          }}
+        >
+          Remove
+        </button>
       </div>
     </div>
   );

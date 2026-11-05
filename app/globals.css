@@ -314,7 +314,7 @@ button:hover {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -946,5 +946,210 @@ button.active {
 @media (max-width: 900px) {
   .bracket {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Tap-to-place (touch screens) */
+.place-btn,
+.slot-actions,
+.hint-touch {
+  display: none;
+}
+
+.place-btn {
+  margin-top: 8px;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.place-btn.secondary {
+  background: transparent;
+  border: 1px solid rgba(19, 12, 14, 0.2);
+  color: #4c4043;
+}
+
+.slot-actions {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.slot-actions .place-btn {
+  margin-top: 0;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+}
+
+.team-card.placing-source,
+.slot.filled.placing-source {
+  border: 2px solid #c89211;
+  background: rgba(200, 146, 17, 0.12);
+}
+
+.grid.placing .slot {
+  border-color: #c89211;
+  cursor: pointer;
+}
+
+.placing-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 32px), 480px);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #130c0e;
+  color: #f8f8f8;
+  border: 1px solid rgba(200, 146, 17, 0.6);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  font-size: 0.9rem;
+  z-index: 900;
+}
+
+.placing-bar strong {
+  color: #c89211;
+}
+
+.placing-bar button {
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.team-card {
+  flex-shrink: 0;
+}
+
+.team-card .place-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  margin-top: 0;
+}
+
+@media (hover: none) {
+  .place-btn,
+  .hint-touch {
+    display: inline-block;
+  }
+
+  .slot-actions {
+    display: flex;
+  }
+
+  .hint-pointer {
+    display: none;
+  }
+}
+
+/* Responsive layout */
+@media (max-width: 1200px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .column-scroll {
+    max-height: 55vh;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    padding: 10px;
+  }
+
+  .app-shell {
+    padding: 12px;
+    gap: 16px;
+    border-radius: 14px;
+  }
+
+  .hero {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .hero h1 {
+    font-size: 1.4rem;
+    letter-spacing: 0.02em;
+  }
+
+  .controls {
+    margin-top: 0;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .controls-left {
+    gap: 10px;
+  }
+
+  .primary-btn {
+    padding: 10px 18px;
+    font-size: 0.85rem;
+  }
+
+  .column {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .column h2 {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .slot {
+    min-height: 64px;
+    padding: 10px;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+    box-sizing: border-box;
+  }
+
+  .modal {
+    width: 100%;
+    height: auto;
+    max-height: 88vh;
+    padding: 16px;
+  }
+
+  .modal h2 {
+    font-size: 1.2rem;
+  }
+
+  .modal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .modal-card {
+    padding: 8px 10px;
+  }
+
+  .wins-losses section {
+    height: auto;
+    max-height: 280px;
   }
 }
