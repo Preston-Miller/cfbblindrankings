@@ -1273,9 +1273,23 @@ button.active {
     letter-spacing: 0.02em;
   }
 
-  .slot .metric-badges,
-  .slot-content > div {
-    display: none;
+  .slot-content > div:not(.metric-badges) {
+    font-size: 0.7rem;
+    color: #475569;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .slot .metric-badges {
+    gap: 3px;
+    margin-top: 4px;
+  }
+
+  .slot .metric-badges .badge {
+    padding: 1px 5px;
+    font-size: 0.6rem;
+    gap: 2px;
   }
 
   .slot-content strong {
