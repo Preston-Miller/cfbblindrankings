@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import './globals.css';
 
 const TEAM_LIMIT = Infinity;
@@ -25,6 +25,11 @@ export default function Home() {
   const [isCompact, setIsCompact] = useState(false);
   const [showTeamSheet, setShowTeamSheet] = useState(false);
   const [sheetTargetSlot, setSheetTargetSlot] = useState(null);
+  // Long-press drag between slots on touch screens (native drag and drop is unreliable there)
+  const [touchDrag, setTouchDrag] = useState(null);
+  const pressRef = useRef(null);
+  const touchDragRef = useRef(null);
+  const suppressClickRef = useRef(false);
 
   const rankedCount = rankedTeams.filter(Boolean).length;
 
@@ -228,7 +233,86 @@ export default function Home() {
     }
   }
 
+  function handleSlotTouchStart(idx, e) {
+    if (!isCompact || !rankedTeams[idx] || placing) return;
+    const touch = e.touches[0];
+    const press = { idx, x: touch.clientX, y: touch.clientY };
+    press.timer = setTimeout(() => {
+      pressRef.current = null;
+      navigator.vibrate?.(15);
+      touchDragRef.current = { from: idx, x: press.x, y: press.y, over: idx };
+      setTouchDrag(touchDragRef.current);
+    }, 300);
+    pressRef.current = press;
+  }
+
+  function handleSlotTouchMove(e) {
+    const press = pressRef.current;
+    if (!press) return;
+    const touch = e.touches[0];
+    if (Math.hypot(touch.clientX - press.x, touch.clientY - press.y) > 10) {
+      clearTimeout(press.timer);
+      pressRef.current = null;
+    } else {
+      press.x = touch.clientX;
+      press.y = touch.clientY;
+    }
+  }
+
+  function handleSlotTouchEnd() {
+    if (pressRef.current) {
+      clearTimeout(pressRef.current.timer);
+      pressRef.current = null;
+    }
+  }
+
+  const isTouchDragging = touchDrag !== null;
+  useEffect(() => {
+    if (!isTouchDragging) return;
+
+    function slotIndexAt(x, y) {
+      const el = document.elementFromPoint(x, y)?.closest("[data-slot-index]");
+      return el ? Number(el.dataset.slotIndex) : null;
+    }
+
+    function onMove(e) {
+      e.preventDefault();
+      const touch = e.touches[0];
+      const edge = 70;
+      if (touch.clientY < edge) window.scrollBy(0, -12);
+      else if (touch.clientY > window.innerHeight - edge) window.scrollBy(0, 12);
+      touchDragRef.current = {
+        ...touchDragRef.current,
+        x: touch.clientX,
+        y: touch.clientY,
+        over: slotIndexAt(touch.clientX, touch.clientY),
+      };
+      setTouchDrag(touchDragRef.current);
+    }
+
+    function onEnd() {
+      suppressClickRef.current = true;
+      setTimeout(() => { suppressClickRef.current = false; }, 400);
+      const drag = touchDragRef.current;
+      touchDragRef.current = null;
+      setTouchDrag(null);
+      if (drag && drag.over !== null && drag.over !== drag.from) {
+        handleDrop(`slot:${drag.from}`, drag.over);
+      }
+    }
+
+    document.addEventListener("touchmove", onMove, { passive: false });
+    document.addEventListener("touchend", onEnd);
+    document.addEventListener("touchcancel", onEnd);
+    return () => {
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onEnd);
+    };
+  }, [isTouchDragging]);
+
   function handleSlotClick(idx) {
+    if (suppressClickRef.current) return;
     if (placing) {
       handleDrop(placing, idx);
       setPlacing(null);
@@ -468,12 +552,29 @@ export default function Home() {
                   setPlacing(null);
                 }}
                 isPlacing={placing === `slot:${idx}`}
+                onTouchStart={(e) => handleSlotTouchStart(idx, e)}
+                onTouchMove={handleSlotTouchMove}
+                onTouchEnd={handleSlotTouchEnd}
+                isTouchSource={touchDrag?.from === idx}
+                isTouchOver={touchDrag !== null && touchDrag.over === idx && touchDrag.from !== idx}
+                nativeDrag={!isCompact}
                 isInComparison={rankedTeams[idx] ? comparisonTeams.some(t => t.teamId === rankedTeams[idx].teamId) : false}
               />
             ))}
           </div>
         </div>
       </div>
+
+      {touchDrag && rankedTeams[touchDrag.from] && (
+        <div className="touch-drag-ghost" style={{ left: touchDrag.x, top: touchDrag.y }}>
+          {revealTeams && rankedTeams[touchDrag.from].logoUrl && (
+            <img src={rankedTeams[touchDrag.from].logoUrl} alt="" className="touch-drag-logo" />
+          )}
+          <span>
+            {revealTeams ? rankedTeams[touchDrag.from].teamName : `Team ${rankedTeams[touchDrag.from].teamId}`}
+          </span>
+        </div>
+      )}
 
       {placing && getPlacingTeam() && (
         <div className="placing-bar">
@@ -675,13 +776,14 @@ function TeamSheet({ teams, sortMode, onSortChange, targetSlot, revealTeams, get
 }
 
 // Ranking Slot Component
-function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, onDrop, onMove, onRemove, isPlacing, isInComparison }) {
+function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, onDrop, onMove, onRemove, isPlacing, isInComparison, onTouchStart, onTouchMove, onTouchEnd, isTouchSource, isTouchOver, nativeDrag }) {
   const [dragOver, setDragOver] = useState(false);
 
   if (!team) {
     return (
       <div
-        className={`slot ${dragOver ? 'drag-over' : ''}`}
+        className={`slot ${dragOver || isTouchOver ? 'drag-over' : ''}`}
+        data-slot-index={index}
         onClick={onClick}
         onDragOver={(e) => {
           e.preventDefault();
@@ -711,9 +813,14 @@ function RankingSlot({ index, team, revealTeams, getConferenceLabel, onClick, on
 
   return (
     <div 
-      className={`slot filled ${revealTeams ? 'revealed' : ''} ${dragOver ? 'drag-over' : ''} ${isInComparison ? 'compare-selected' : ''} ${isPlacing ? 'placing-source' : ''}`}
+      className={`slot filled ${revealTeams ? 'revealed' : ''} ${dragOver || isTouchOver ? 'drag-over' : ''} ${isInComparison ? 'compare-selected' : ''} ${isPlacing ? 'placing-source' : ''} ${isTouchSource ? 'touch-source' : ''}`}
+      data-slot-index={index}
       onClick={onClick}
-      draggable
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onContextMenu={(e) => !nativeDrag && e.preventDefault()}
+      draggable={nativeDrag}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", `slot:${index}`);
         e.dataTransfer.effectAllowed = "move";
