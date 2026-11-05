@@ -9,7 +9,6 @@ function loadImage(url) {
   return new Promise(resolve => {
     if (!url) return resolve(null);
     const img = new Image();
-    img.crossOrigin = "anonymous";
     const timer = setTimeout(() => resolve(null), 5000);
     img.onload = () => {
       clearTimeout(timer);
@@ -19,8 +18,8 @@ function loadImage(url) {
       clearTimeout(timer);
       resolve(null);
     };
-    // Separate cache entry from the page's non-CORS copies so the canvas isn't tainted
-    img.src = `${url}${url.includes("?") ? "&" : "?"}share=1`;
+    // Load through our own origin so drawing it doesn't taint the canvas
+    img.src = `/api/logo?url=${encodeURIComponent(url)}`;
   });
 }
 
