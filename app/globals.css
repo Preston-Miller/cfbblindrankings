@@ -1281,7 +1281,11 @@ button.active {
     text-overflow: ellipsis;
   }
 
+  /* Always stack FPI over SOR so every slot lays out the same */
   .slot .metric-badges {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
     gap: 3px;
     margin-top: 4px;
   }
